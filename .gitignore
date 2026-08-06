@@ -1,0 +1,15 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest & Allure cache
+.pytest_cache/
+.allure-results/
+allure-results/
+
+# IDE / PyCharm settings
+.idea/
+
+# Environments (уже игнорируются, но для порядка)
+.venv/

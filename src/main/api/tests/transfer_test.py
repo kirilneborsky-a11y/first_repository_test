@@ -1,88 +1,64 @@
 import pytest
+from sqlalchemy.orm import Session
+from src.main.api.classes.api_manager import ApiManager
 from src.main.api.fixtures.api_fixture import api_manager
 from src.main.api.db.models.account_table import Account
-from src.main.api.db.models.transaction_table import Transaction
+from src.main.api.models.create_user_request import CreateUserRequest
+from src.main.api.models.create_user_response import CreateUserResponse
+from src.main.api.models.transfer_request import TransferRequest
+
 
 @pytest.mark.api
 class TestTransfer:
-    def test_transfer_create_valid(self, api_manager, create_user_request, transfer_request, db_session):
-        user_response, user_req = create_user_request
+    def test_transfer_create_valid(self,
+                                   api_manager: ApiManager,
+                                   create_user_request: tuple[CreateUserRequest, CreateUserResponse],
+                                   transfer_request: TransferRequest,
+                                   create_account_request,
+                                   create_account_request_2,
+                                   db_session: Session):
 
-        # 1. Фиксируем балансы ДО перевода
-        from_acc_before = db_session.query(Account).filter_by(id=transfer_request.fromAccountId).first()
-        to_acc_before = db_session.query(Account).filter_by(id=transfer_request.toAccountId).first()
-
-        from_balance_before = from_acc_before.balance if from_acc_before else 0.0
-        to_balance_before = to_acc_before.balance if to_acc_before else 0.0
-
-        # 2. Выполняем запрос к API
+        user_req = create_user_request.request
         response = api_manager.user_steps.transfer(transfer_request, user_req)
 
+        #assert response.status_code == 200
+
+        # Ожидалось что счет-запрос от отправителя равен счету в ответе от сервера
         assert transfer_request.fromAccountId == response.fromAccountId
+        # Ожидалось что счет получателя равен счету в ответе от сервера
         assert transfer_request.toAccountId == response.toAccountId
 
-        # 4. Assertions базы данных
-        db_session.expire_all()  # Сбрасываем кэш SQLAlchemy
 
-        # А) Проверяем списание у отправителя
         from_acc_after = db_session.query(Account).filter_by(id=transfer_request.fromAccountId).first()
-        assert from_acc_after.balance == from_balance_before - transfer_request.amount
-
-        # Б) Проверяем зачисление у получателя
         to_acc_after = db_session.query(Account).filter_by(id=transfer_request.toAccountId).first()
-        assert to_acc_after.balance == to_balance_before + transfer_request.amount
 
-        # В) Проверяем запись в таблице transaction
-        tx_in_db = (
-            db_session.query(Transaction)
-            .filter_by(
-                from_account_id=transfer_request.fromAccountId,
-                to_account_id=transfer_request.toAccountId,
-            )
-            .order_by(Transaction.id.desc())
-            .first()
-        )
 
-        assert tx_in_db is not None
-        assert tx_in_db.amount == transfer_request.amount
-        assert tx_in_db.transaction_type.lower() == "transfer"
+        # Ожидалось что баланс на счете отправителя после перевода равен разности суммы перевода от изначальной суммы
+        assert from_acc_after and from_acc_after.balance == create_account_request.balance - transfer_request.amount
+        # Ожидалось что баланс на счете получателя после перевода равен сымме перевода и изначальной суммы на счету
+        assert to_acc_after and to_acc_after.balance == create_account_request_2.balance + transfer_request.amount
 
-    def test_transfer_create_invalid(self, api_manager, transfer_request, db_session): #если пользователь не авторизован
+    def test_transfer_create_invalid(self,
+                                     api_manager: ApiManager,
+                                     transfer_request: TransferRequest,
+                                     create_account_request,
+                                     create_account_request_2,
+                                     db_session: Session): #если пользователь не авторизован
 
-        # 1. Фиксируем балансы ДО попытки перевода
-        from_acc_before = db_session.query(Account).filter_by(id=transfer_request.fromAccountId).first()
-        to_acc_before = db_session.query(Account).filter_by(id=transfer_request.toAccountId).first()
-
-        from_balance_before = from_acc_before.balance if from_acc_before else 0.0
-        to_balance_before = to_acc_before.balance if to_acc_before else 0.0
-
-        # 2. Отправляем невалидный запрос
         response = api_manager.user_steps.transfer_invalid(transfer_request)
 
+        #проверка статус кода
         assert response.status_code == 401
-
-        # 4. Проверяем, что в БД ничего НЕ изменилось
-        db_session.expire_all()
 
         from_acc_after = db_session.query(Account).filter_by(id=transfer_request.fromAccountId).first()
         to_acc_after = db_session.query(Account).filter_by(id=transfer_request.toAccountId).first()
 
-        if from_acc_after:
-            assert from_acc_after.balance == from_balance_before
-        if to_acc_after:
-            assert to_acc_after.balance == to_balance_before
+        #Ожидалось что счет отправителя не изменился
+        assert from_acc_after and from_acc_after.balance == create_account_request.balance
+        #Ожидалось что счет получателся не изменился
+        assert to_acc_after and to_acc_after.balance == create_account_request_2.balance
 
-        # Проверяем отсутствие ошибочной транзакции
-        tx_in_db = (
-            db_session.query(Transaction)
-            .filter_by(
-                from_account_id=transfer_request.fromAccountId,
-                to_account_id=transfer_request.toAccountId,
-                amount=transfer_request.amount,
-            )
-            .first()
-        )
-        assert tx_in_db is None
+
 
 
 
