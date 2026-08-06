@@ -39,7 +39,8 @@ class TestRequestTest:
         user_req = create_user_role_credit.request
         # Ожидаем что нельзя взять второй кредит на второй счет, если у тебя есть кредит на первом счете
         response = api_manager.user_steps.credit_request_invalid(credit_request_invalid, user_req)
-        assert response.status_code == 403 #сервер возвращает 404, а надо чтобы возвращало 403
+        # Ошибка в бекенде, сервер возвращает 404, а надо чтобы возвращало 403
+        assert response.status_code == 403
 
         # А) Баланс счета не должен измениться
         account_after = db_session.query(Account).filter_by(id=credit_request_invalid.accountId).first()

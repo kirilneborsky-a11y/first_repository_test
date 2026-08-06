@@ -25,7 +25,6 @@ class TestDeposit:
         response = api_manager.user_steps.deposit(deposit_request, user_req)
 
         expected_balance = initial_balance + deposit_request.amount
-        #assert response.status_code == 200
 
         # Ожидаем совпадение ID счёта в запросе и ответе.
         assert deposit_request.accountId == response.id
