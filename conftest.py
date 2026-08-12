@@ -13,3 +13,4 @@ from src.main.api.fixtures.repay_credit_invalid import *
 from src.main.api.fixtures.credit_request_invalid import *
 from src.main.api.fixtures.credit_repay import *
 from src.main.api.fixtures.db_fixture import *
+#test

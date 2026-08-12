@@ -1,12 +1,14 @@
 import pytest
-
-from src.main.api.classes import api_manager
-from src.main.api.models.create_user_request import CreateUserRequest
+from src.main.api.models_fixtures.create_account_data import CreateAccountData
 
 
 @pytest.fixture
 def create_account_credit_2(api_manager, create_user_role_credit):
-    user_response, user_req = create_user_role_credit
+    user_req = create_user_role_credit.request
     account_response = api_manager.user_steps.create_account(user_req)
-    return account_response
+    return CreateAccountData(
+        accountId = account_response.id,
+        balance = account_response.balance,
+        response = account_response
+    )
 
